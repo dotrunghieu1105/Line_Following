@@ -29,8 +29,26 @@ float last_error = 0.0f;
 
 
 /*================================================
-  2. KHOI TAO SYSTICK - HSI 16MHz
+  2. CLOCK + SYSTICK
+  Firmware uses HSI = 16 MHz, AHB/APB prescalers = 1.
 ================================================*/
+
+void Clock_Init_HSI16(void)
+{
+    /* Ensure the internal 16 MHz HSI clock is running. */
+    RCC->CR |= (1U << 0);
+    while((RCC->CR & (1U << 1)) == 0U);
+
+    /* Select HSI as SYSCLK and set AHB, APB1 and APB2 to /1. */
+    RCC->CFGR &= ~(
+          (3U << 0)   /* SW: HSI */
+        | (15U << 4)  /* HPRE: AHB /1 */
+        | (7U << 10)  /* PPRE1: APB1 /1 */
+        | (7U << 13)  /* PPRE2: APB2 /1 */
+    );
+
+    while((RCC->CFGR & (3U << 2)) != 0U);
+}
 
 void SysTick_Init(void)
 {
@@ -65,12 +83,15 @@ void GPIO_Init(void)
       Analog mode = 11
     ----------------------------------------*/
 
-    GPIOA->MODER |= (3U << 0)
-                  | (3U << 2)
-                  | (3U << 8);
+    GPIOA->MODER &= ~((3U << 0) | (3U << 2) | (3U << 8));
+    GPIOA->MODER |=  (3U << 0) | (3U << 2) | (3U << 8);
 
-    GPIOC->MODER |= (3U << 0)
-                  | (3U << 2);
+    GPIOC->MODER &= ~((3U << 0) | (3U << 2));
+    GPIOC->MODER |=  (3U << 0) | (3U << 2);
+
+    /* No pull-up/pull-down on analog inputs. */
+    GPIOA->PUPDR &= ~((3U << 0) | (3U << 2) | (3U << 8));
+    GPIOC->PUPDR &= ~((3U << 0) | (3U << 2));
 
     /*----------------------------------------
       L298N direction pins:
@@ -222,6 +243,9 @@ void ADC_DMA_Init(void)
 
     DMA2_Stream0->CR = 0;
 
+    /* Clear all pending Stream0 status flags before enabling DMA. */
+    DMA2->LIFCR = 0x3DU;
+
     DMA2_Stream0->PAR =
         (uint32_t)&ADC1->DR;
 
@@ -245,11 +269,12 @@ void ADC_DMA_Init(void)
 
     ADC1->CR2 |= (1U << 1);
 
-    /* DMA enabled + continuous DMA requests */
-
-    ADC1->CR2 |= (1U << 8)
-               | (1U << 9)
-               | (1U << 14);
+    /*
+       DMA = 1: enable DMA requests.
+       DDS = 1: continue DMA requests after each conversion sequence.
+       Do not set bit 14 here: on STM32F4 it is EOCS, not a DMA enable bit.
+    */
+    ADC1->CR2 |= (1U << 8) | (1U << 9);
 
     /* Enable ADC */
 
@@ -303,9 +328,11 @@ void TIM3_PWM_Init(void)
     TIM3->CCR1 = 0;
     TIM3->CCR2 = 0;
 
-    /* Auto reload preload */
+    /* Auto-reload preload and load PSC/ARR immediately. */
 
     TIM3->CR1 |= (1U << 7);
+    TIM3->CNT = 0;
+    TIM3->EGR = (1U << 0); /* UG: update event loads prescaler. */
 
     /* Enable timer */
 
@@ -558,8 +585,9 @@ void PID_Control(void)
 
 int main(void)
 {
-    /* Initialize system */
+    /* Establish the clock assumptions before initializing peripherals. */
 
+    Clock_Init_HSI16();
     SysTick_Init();
 
     GPIO_Init();
