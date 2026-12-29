@@ -1,0 +1,30 @@
+# Build outputs
+/build/
+/Debug/
+/Release/
+/Objects/
+/Listings/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.launch
+*.project
+*.cproject
+.settings/
+*.swp
+*.swo
+
+# Compiled files
+*.o
+*.d
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
