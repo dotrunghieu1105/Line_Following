@@ -41,10 +41,12 @@ The following mapping reflects the current firmware in `main.c`.
 
 ## Firmware structure
 
+The firmware explicitly selects the internal **16 MHz HSI clock** and sets the AHB/APB prescalers to /1. SysTick, the 9600-baud USART2 setting, and the TIM3 PWM prescaler are calculated for this clock configuration. If the clock setup is changed, these timing values must be recalculated.
+
 The current implementation is kept in a single source file for a straightforward bare-metal build:
 
 - **GPIO initialization:** configures analog sensor inputs, motor direction outputs, PWM alternate functions, and UART alternate functions.
-- **ADC1 + DMA2:** samples the five analog channels into a circular DMA buffer.
+- **ADC1 + DMA2:** samples the five analog channels into a circular DMA buffer. The ADC uses scan/continuous mode and DMA circular requests; the DMA buffer is updated asynchronously.
 - **TIM3 PWM:** generates the two motor speed control signals.
 - **USART2:** receives commands from the JDY-31 module.
 - **Line position estimation:** converts sensor readings into a weighted position estimate.
@@ -68,6 +70,8 @@ The current implementation is kept in a single source file for a straightforward
 The repository currently contains the firmware source; a complete IDE project configuration (startup files, linker script, and build settings) may need to be added depending on the toolchain.
 
 ## Calibration notes
+
+The PID constants and line threshold have not been validated on the physical robot. The firmware source has not been hardware-tested as part of this repository update, so verify ADC readings, motor polarity, PWM operation, and Bluetooth communication with the wheels lifted before a track test.
 
 The firmware currently assumes that a white surface produces a higher ADC value than a black line. It uses a weighted five-sensor estimate and the constants defined near the top of `main.c` for the base speed, PID gains, and line-detection threshold. These values should be treated as starting parameters, not universal calibrated values. Tune them on the actual track and verify motor direction before testing at speed.
 
